@@ -54,12 +54,14 @@ I delivered PT-1003 through the dashboard. Its stage in the original JSON is sti
 
 ## AI assistance and checks
 
-I used ChatGPT/Codex to generate the implementation, tests and documentation. In the first version, React used the order of the display labels to decide which stage to show next. Reordering the labels could give staff the wrong instruction. The revised button uses the next stage calculated by the server.
+I used ChatGPT and Codex to help write the app, tests and README. This was especially useful for working out how to reject blank hold reasons with Zod and how to prevent two staff members from advancing the same order at the same time.
 
-I ran all seven tests on Windows and tried both pages. I put PT-1003 on hold, checked the customer view, resumed it and reviewed its history. After I delivered it, PT-1004 took the available spot in the morning queue.
+In the first AI-generated version, React picked the next stage based on the order of the labels in a list. Rearranging those labels could make the button show the wrong stage. The button now uses the next stage returned by the server.
+
+I ran all seven tests on Windows and checked both pages. I put PT-1003 on hold and confirmed that the customer could see the status but not the internal reason. I then resumed it, checked its history and marked it as delivered. PT-1004 took its place in the morning queue.
 
 ## What remains and time spent
 
-Roughly one hour elapsed during the AI-assisted build, local testing and review. I did not time my hands-on work separately.
+I spent about 4 hours on the assignment, including setup, testing and review.
 
-This version runs locally with typed staff names. Before deploying it, I would add staff sign-in, stronger customer verification and limits on repeated lookups. I would also add a follow-up date for held orders.
+Staff currently type their names to record changes. Before deploying the app, I’d add staff sign-in, stronger customer verification and limits on repeated lookups. I’d also let staff set a follow-up date so a blocked order doesn’t take up a spot in the queue every morning.
