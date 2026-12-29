@@ -1,14 +1,12 @@
 # PaperTrail
 
-PaperTrail helps an operations team decide which document orders to work on first. Customers can check progress with their reference and email. The app uses React, TypeScript, Express, Zod and SQLite.
+PaperTrail helps staff track document orders and choose which ten to work on first. Customers can check their order using their reference and email address.
 
-[Download the captioned walkthrough (3 min 20 sec)](demo/PaperTrail-demo.mp4?raw=true) · [Order rules](rules.ts) · [API and database](api.ts) · [Tests](tests.ts)
+Built with React, TypeScript, Express, Zod and SQLite.
 
-The video shows the morning queue at 0:50, a hold and customer lookup at 1:10, and the code behind stage changes at 2:30.
+## Run the app and tests
 
-## Run locally
-
-Use Node.js 24 with npm. From the project folder, run these commands in order.
+Use Node.js 24 with npm. From the project folder, run these three commands in order.
 
 ```sh
 npm ci
@@ -16,52 +14,52 @@ npm test
 npm start
 ```
 
-The last command checks TypeScript, builds the frontend and starts both servers. Keep that terminal open. No database setup or API keys are needed.
+Leave the terminal open. SQLite creates the database on the first run. The tests use separate temporary databases.
 
-| Page | Try this |
-| --- | --- |
-| [Operations](http://127.0.0.1:3000) | Filter by **Late** and **On hold** together to find PT-1009. Open a reference and enter a name to make a change. |
-| [Customer](http://127.0.0.1:3001) | Look up PT-1003 with `mei.tanaka@example.com`. Try PT-1004 with `lucas.pereira@example.com` to see a paused order. |
+- [Operations dashboard](http://127.0.0.1:3000) — select **Late** and **On hold** together to find PT-1009.
+- [Customer portal](http://127.0.0.1:3001) — try PT-1003 with `mei.tanaka@example.com`.
 
-Use these ports. The React client chooses the page by port. The customer server only exposes the tracking API. Both servers listen on the local machine. Keep the operations server private because this exercise uses typed names without authentication.
+## Decisions about the rules and data
 
-## Dates and sample data
+- The default date is Monday 11 January 2027. Change `TODAY` in [rules.ts](rules.ts) or set the `TODAY` environment variable before starting the app.
+- Counting begins on the first weekday after receipt. Weekends are skipped and weekday holidays count. The targets are 10 working days for police certificates, 7 for apostilles and 3 for fingerprinting.
+- An open order is late if its due date has passed. It is at risk if it is due today or within the next two working days. A hold keeps the original deadline because the sample lacks a complete history of pauses. Delivered orders leave both groups.
+- PT-1007 and PT-1008 have the same email, service and receipt date. Their references differ, so both stay visible with a possible duplicate warning.
+- PT-1009 arrived on hold without a reason. Staff see a warning and can resume at Documents checked. The app records new changes and leaves earlier history unknown. Resuming a hold starts a new period in the previous stage.
+- Customers see only the reference, service and stage with a plain-language explanation. Staff names, notes, hold reasons and history stay private.
 
-- The default date is Monday 11 January 2027. Change `TODAY` in [rules.ts](rules.ts) or set the `TODAY` environment variable to an ISO date before startup.
-- Day one is the first weekday **after** receipt. Saturdays and Sundays are skipped. Public holidays on weekdays count. The targets are 10 weekdays for a police certificate, 7 for an apostille and 3 for fingerprinting.
-- Late means an open order is past its due date. At risk includes today through the second following weekday. A delivered order leaves both groups. Holds keep the original deadline because the input lacks a complete pause history.
-- The import trims and lowercases emails. PT-1007 and PT-1008 share an email, service and receipt date. Their references differ, so the app flags them for review and keeps both.
-- PT-1009 arrived on hold with no reason. Staff see a warning and can resume at Documents checked. Every new hold needs a nonblank reason.
-- A clean start has 12 orders, 11 open, 4 late, 4 at risk and 2 held. A held order can also be late. Tests run against temporary databases so they leave the local data alone.
+## Part 2 — How the morning queue picks ten orders
 
-## The morning queue
+For each open order, I use the earlier of the service deadline and the date the customer needs the document. The ten earliest dates get priority. Ties go to the order waiting longest in its current stage, then to the lower reference.
 
-I picked the earlier of the service due date and the customer's requested date for each open order. The first ten dates win. Ties go to the order waiting longest in its current stage, then to the lower reference. Noah needs his certificate on 14 January, eight days before the service target. His order moves ahead of Tom's, due on 15 January. The dashboard still measures lateness against the service target.
+Noah needs his certificate on 14 January, even though the service deadline is 22 January. That puts him ahead of Tom, whose order is due on 15 January. The dashboard still uses the service deadline to measure lateness.
 
-I included held orders because a call might unblock one. That choice can waste a slot every morning if an agency has already promised a reply next week. I would ask the lead which holds the team can act on and when a follow-up becomes worthwhile.
+Held orders qualify because a call might unblock them. This can waste a slot every morning if an agency has already promised a reply next week. I would ask the operations lead which holds staff can act on and how soon a second follow-up is useful.
 
-## How a change works
+## What I learned using Zod and SQLite
 
-1. React sends an action, staff name, current version and, for a hold, a reason. Zod rejects invalid fields and blank input. The server determines the next stage.
-2. A SQLite write transaction reads the order and checks its version. If two people edit the same version, the second request gets HTTP 409. Close the dialog, refresh and reopen the order before retrying.
-3. A hold remembers the previous stage. Resuming clears the active reason, returns to that stage and resets the stage start date. Delivery is final.
-4. The order and its history entry are saved together. The log records the simulated business date and the actual UTC timestamp. History starts with changes made in the app.
-5. Customer lookup matches both reference and email, ignoring case and surrounding spaces. A mismatch gives one generic message. The response contains only reference, service and stage. Internal notes and staff names stay private.
+### Why a blank hold reason could pass validation
 
-## What I learned and checked
+Zod was new to me. I learned how it validates requests by trying the hold form and running the invalid request cases in [tests.ts](tests.ts). One detail I had to work out was why a blank-looking reason could still pass `.min(1)`. A single space counts as one character.
 
-Node's SQLite API was new to me. I learned how the import and live database work together by following PT-1003 from the sample data through the dashboard and the customer page. The part that can be confusing is why [orders.json](orders.json) says Received even after delivery. The import uses `ON CONFLICT(reference) DO NOTHING`. It fills in missing orders on startup and leaves existing rows in `papertrail.sqlite` alone.
+The hold rule in [rules.ts](rules.ts) uses `z.string().trim().min(1).max(500)`. Trimming first turns spaces into an empty string, so the server rejects the request. Only the hold action requires a reason. Staff can resume an order without typing the same reason again.
 
-To try the original data again, stop the app and start it with a different `DB_FILE` path. The default database stays intact.
+### Matching customer emails
 
-### AI assistance
+Mei’s email in [orders.json](orders.json) has capital letters and a trailing space. An exact comparison with the address I typed would fail. The app trims and lowercases the email during import and lookup. I checked that `mei.tanaka@example.com` worked for PT-1003.
 
-I used ChatGPT/Codex to generate the implementation, tests, documentation and captioned demo. One issue in the first version was that the React button worked out the next stage from the order of display labels. Changing the labels' order could then mislead staff. The revised button uses the next stage returned by the server.
+### Keeping changes in SQLite
 
-I installed the dependencies on Windows, ran all seven tests and started both pages. I put PT-1003 on hold, checked the customer view, resumed the order, advanced it and reviewed its history. After delivery I confirmed that PT-1003 left the morning queue and PT-1004 entered it.
+I delivered PT-1003 through the dashboard. Its stage in the original JSON is still Received. The JSON supplies the starting data, and SQLite stores each update. On startup, `ON CONFLICT(reference) DO NOTHING` skips existing references so the import cannot reset an order.
 
-**Time estimate.** Roughly one hour elapsed from the initial assisted build through local testing, review and submission preparation. This is an estimate of the session, including AI assistance. Personal coding time and recording time were not tracked separately.
+## AI assistance and checks
 
-## Limits and next steps
+I used ChatGPT/Codex to generate the implementation, tests and documentation. In the first version, React used the order of the display labels to decide which stage to show next. Reordering the labels could give staff the wrong instruction. The revised button uses the next stage calculated by the server.
 
-The importer assumes the supplied schema and valid dates. The app does not automatically refresh other tabs. Before deploying it I would add staff authentication, stronger customer verification and request limits. For the queue, I would test a next-follow-up date for holds with the operations lead.
+I ran all seven tests on Windows and tried both pages. I put PT-1003 on hold, checked the customer view, resumed it and reviewed its history. After I delivered it, PT-1004 took the available spot in the morning queue.
+
+## What remains and time spent
+
+Roughly one hour elapsed during the AI-assisted build, local testing and review. I did not time my hands-on work separately.
+
+This version runs locally with typed staff names. Before deploying it, I would add staff sign-in, stronger customer verification and limits on repeated lookups. I would also add a follow-up date for held orders.
