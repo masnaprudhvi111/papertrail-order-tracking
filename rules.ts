@@ -42,7 +42,13 @@ export function describe(o: Order, today = TODAY) {
           ? "At risk"
           : "On track";
   const priorityDate = o.neededBy && o.neededBy < due ? o.neededBy : due;
-  return { ...o, due, risk, priorityDate };
+  const nextStage =
+    o.stage === "ON_HOLD"
+      ? o.heldFrom
+      : o.stage === "DELIVERED"
+        ? null
+        : steps[steps.indexOf(o.stage) + 1];
+  return { ...o, due, risk, priorityDate, nextStage };
 }
 export type Row = ReturnType<typeof describe>;
 export function queue(rows: Row[]) {
@@ -73,7 +79,9 @@ export const command = z.discriminatedUnion("action", [
 export class Conflict extends Error {}
 export function transition(o: Order, c: z.infer<typeof command>) {
   if (o.version !== c.version)
-    throw new Conflict("Order changed. Reopen it before trying again.");
+    throw new Conflict(
+      "Order changed. Close, refresh and reopen before trying again.",
+    );
   if (o.stage === "DELIVERED")
     throw new Conflict("Delivered orders are closed.");
   let stage: Order["stage"],

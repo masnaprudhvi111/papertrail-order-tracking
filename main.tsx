@@ -233,13 +233,8 @@ function Details({
             disabled={busy || !actor.trim()}
             onClick={() => change(held ? "resume" : "advance")}
           >
-            {held
-              ? "Resume at " + stages[o.heldFrom!]
-              : "Move to " +
-                Object.values(stages)[
-                  Object.keys(stages).indexOf(o.stage) + 1
-                ]}{" "}
-            <ArrowRight />
+            {held ? "Resume at " : "Move to "}
+            {o.nextStage && stages[o.nextStage]} <ArrowRight />
           </button>
           {!held && (
             <>
