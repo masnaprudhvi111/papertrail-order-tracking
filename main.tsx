@@ -272,7 +272,9 @@ function Details({
             {stages[e.previous]} → {stages[e.current]}
           </b>
           <p>
-            {e.actor} · {date(e.businessDate)} · {e.changedAt.slice(11, 19)} UTC
+            {e.actor} · {date(e.businessDate)}
+            <br />
+            Logged {e.changedAt.slice(0, 19).replace("T", " ")} UTC
           </p>
           {e.reason}
         </div>
